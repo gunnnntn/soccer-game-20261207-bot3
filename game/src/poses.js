@@ -1,4 +1,4 @@
-// poses.js — deterministic screenshot poses (?shot=cover|goal|kickoff|fulltime).
+// poses.js — deterministic screenshot poses (?shot=cover|goal|kickoff|fulltime|menu|penalty).
 // One job: put the world into a fixed, readable state for each screenshot.
 // The poses are real renders of the game's own code, never edited pictures.
 
@@ -146,6 +146,34 @@ export const POSES = {
     ];
     state.excitement = 0.3;
     state.scorer = '';
+  },
+
+  menu(world) {
+    const { state, ball, garuda, komodo } = world;
+    placeLineup(garuda, komodo);
+    ball.reset(pitchCenterX(), pitchCenterY());
+    garuda.controlled = null;
+    state.score = { garuda: 0, komodo: 0 };
+    state.clock = 120;
+    state.phase = 'menu';
+    state.phaseT = 0;
+    state.toast = '';
+    state.events = [];
+    state.excitement = 0.15;
+    state.scorer = '';
+  },
+
+  penalty(world) {
+    const { state, penalty } = world;
+    state.score = { garuda: 0, komodo: 0 };
+    state.clock = 120;
+    state.phase = 'penalty';
+    state.phaseT = 0;
+    state.toast = '';
+    state.events = [];
+    state.excitement = 0.5;
+    state.scorer = '';
+    penalty.pose();
   },
 };
 

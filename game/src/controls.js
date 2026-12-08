@@ -5,6 +5,7 @@ export class Controls {
   constructor(canvas) {
     this.canvas = canvas;
     this.keys = new Set();
+    this.pressed = new Set();
     this.mouse = { x: 0, y: 0, inside: false };
     this.clicked = null;
     this.spaceDownAt = 0;
@@ -18,6 +19,7 @@ export class Controls {
     window.addEventListener('keydown', (event) => {
       if (event.repeat) return;
       this.keys.add(event.code);
+      this.pressed.add(event.code);
       if (event.code === 'Space') {
         this.spaceDownAt = performance.now();
         event.preventDefault();
@@ -34,6 +36,7 @@ export class Controls {
     });
     window.addEventListener('blur', () => {
       this.keys.clear();
+      this.pressed.clear();
       this.spaceHeldSeconds = 0;
     });
     this.canvas.addEventListener('mousemove', (event) => {
@@ -87,6 +90,13 @@ export class Controls {
     const click = this.clicked;
     this.clicked = null;
     return click;
+  }
+
+  /** True once when the key was pressed since the last check (menu shortcuts). */
+  takeKey(code) {
+    if (!this.pressed.has(code)) return false;
+    this.pressed.delete(code);
+    return true;
   }
 
   takeRestart() {

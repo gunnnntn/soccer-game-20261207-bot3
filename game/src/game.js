@@ -8,6 +8,8 @@ import { Ball } from './ball.js';
 import { Team, keeperTarget, supportSpot } from './team.js';
 import { Particles, drawBall, drawPitch, drawPlayers, drawStadium } from './stadium.js';
 import { drawBanner, drawFullTime, drawPowerBar, drawScoreboard, drawToast, formatClock } from './overlay.js';
+import { drawMenu, menuButtonAt } from './menu.js';
+import { Penalty } from './penalty.js';
 import { applyPose } from './poses.js';
 import { MATCH, PHYSICS, PITCH, goalY, pitchCenterX, pitchCenterY } from './settings.js';
 
@@ -24,6 +26,7 @@ const ball = new Ball();
 const garuda = new Team('garuda');
 const komodo = new Team('komodo');
 const particles = new Particles();
+const penalty = new Penalty({ ball, garuda, komodo, particles, sound });
 
 const state = {
   score: { garuda: 0, komodo: 0 },
@@ -39,7 +42,7 @@ const state = {
   frozen: false,
 };
 
-const world = { state, ball, garuda, komodo, particles };
+const world = { state, ball, garuda, komodo, particles, penalty };
 
 let carrier = null;
 let aiThinkT = 0;
@@ -74,6 +77,40 @@ function startKickoff(kickingTeamId) {
   state.phaseT = 0;
   state.toast = '';
   carrier = null;
+}
+
+/** Show the title menu: teams lined up behind the panel, match not started. */
+function showMenu() {
+  state.score = { garuda: 0, komodo: 0 };
+  state.clock = matchSeconds;
+  state.events = [];
+  state.excitement = 0.15;
+  state.scorer = '';
+  state.toast = '';
+  ball.reset(pitchCenterX(), pitchCenterY());
+  garuda.resetPositions(pitchCenterX(), pitchCenterY());
+  komodo.resetPositions(pitchCenterX(), pitchCenterY());
+  garuda.controlled = null;
+  carrier = null;
+  state.phase = 'menu';
+  state.phaseT = 0;
+}
+
+function updateMenu() {
+  const click = controls.takeClick();
+  let choice = null;
+  if (click) choice = menuButtonAt(click.x, click.y);
+  if (!choice && (controls.takeKey('Digit1') || controls.takeKey('Enter') || controls.takeKey('Numpad1'))) {
+    choice = 'match';
+  }
+  if (!choice && (controls.takeKey('Digit2') || controls.takeKey('Numpad2'))) choice = 'penalty';
+  if (choice === 'match') {
+    resetMatch();
+  } else if (choice === 'penalty') {
+    penalty.reset();
+    state.phase = 'penalty';
+    state.phaseT = 0;
+  }
 }
 
 function minuteLabel() {
@@ -346,6 +383,15 @@ function update(dt) {
   particles.step(dt);
   sound.muted = controls.muted;
 
+  if (state.phase === 'menu') {
+    updateMenu();
+    return;
+  }
+  if (state.phase === 'penalty') {
+    const action = penalty.update(dt, controls);
+    if (action === 'exit-to-menu') showMenu();
+    return;
+  }
   if (state.phase === 'kickoff') {
     state.phaseT += dt;
     if (state.phaseT >= MATCH.kickoffBannerSeconds) {
@@ -412,6 +458,23 @@ function update(dt) {
 }
 
 function render() {
+  if (state.phase === 'menu') {
+    ctx.save();
+    drawStadium(ctx, elapsed, state.excitement);
+    drawPitch(ctx);
+    drawPlayers(ctx, garuda, komodo);
+    drawBall(ctx, ball);
+    ctx.restore();
+    const hover = controls.mouse.inside ? menuButtonAt(controls.mouse.x, controls.mouse.y) : null;
+    drawMenu(ctx, hover);
+    return;
+  }
+  if (state.phase === 'penalty') {
+    ctx.save();
+    penalty.render(ctx, elapsed);
+    ctx.restore();
+    return;
+  }
   ctx.save();
   if (state.shake > 0.5) {
     ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
@@ -456,6 +519,7 @@ function frame(now) {
     particles: particles.count,
     excitement: state.excitement,
     events: [...state.events],
+    penalty: state.phase === 'penalty' || state.phase === 'menu' ? penalty.debugState() : null,
     ready: true,
   };
   requestAnimationFrame(frame);
@@ -474,6 +538,17 @@ if (params.get('test') === '1') {
       ball.launch(PITCH.x + PITCH.width, pitchCenterY() - 55, 700, 30, 'garuda');
       carrier = null;
     },
+    // Penalty test hooks: start the shootout, shoot at a corner, read it.
+    startPenalty() {
+      penalty.reset();
+      state.phase = 'penalty';
+      state.phaseT = 0;
+      return penalty.debugState();
+    },
+    penaltyShoot(topCorner) {
+      return penalty.testShoot(topCorner);
+    },
+    penaltyState: () => penalty.debugState(),
     state: () => window.__derby,
   };
 }
@@ -503,10 +578,11 @@ if (shotName && state.frozen) {
     particles: particles.count,
     excitement: state.excitement,
     events: [...state.events],
+    penalty: state.phase === 'penalty' ? penalty.debugState() : null,
     ready: true,
   };
 } else {
-  resetMatch();
+  showMenu();
   requestAnimationFrame(frame);
 }
 

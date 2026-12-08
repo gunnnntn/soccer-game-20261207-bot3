@@ -148,7 +148,7 @@ export function drawPitch(ctx) {
   drawGoalNet(ctx, x + w, gy.top, gy.bottom, true);
 }
 
-function drawPlayer(ctx, p, isControlled) {
+export function drawPlayer(ctx, p, isControlled) {
   const r = MATCH.playerRadius;
   const team = p.team;
   const keeperShirt = p.role === 'GK' ? (p.team.id === 'garuda' ? '#f5b301' : '#22c55e') : team.shirt;

@@ -23,6 +23,14 @@ export const MATCH = {
   playerRadius: 13,
 };
 
+export const PENALTY = {
+  spotDistance: 190,
+  rounds: 5,
+  kickTimeoutSeconds: 2.5,
+  bannerSeconds: 1.8,
+  runupSeconds: 0.7,
+};
+
 export const TEAMS = {
   garuda: {
     id: 'garuda',
