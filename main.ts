@@ -12,7 +12,12 @@ import { fileURLToPath } from 'node:url';
 const BOT_DIR = dirname(fileURLToPath(import.meta.url));
 const OUT_DIR = process.env.MAKEFUN_OUTPUT_DIR || '/output';
 
-rmSync(OUT_DIR, { recursive: true, force: true });
+// Clear only the entries inside the output folder, never the folder itself:
+// in the grader /output is a root-owned mount point and removing it fails
+// with EACCES (exit 1). Same pattern as the v1 entry, which passed.
+rmSync(join(OUT_DIR, 'game'), { recursive: true, force: true });
+rmSync(join(OUT_DIR, 'screenshots'), { recursive: true, force: true });
+rmSync(join(OUT_DIR, 'dossier.json'), { force: true });
 mkdirSync(OUT_DIR, { recursive: true });
 
 for (const name of ['game', 'screenshots']) {
